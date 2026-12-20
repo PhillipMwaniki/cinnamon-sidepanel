@@ -73,9 +73,12 @@ var Widget = class Widget {
   removed. Leaving signal handlers or timers behind keeps running code inside
   Cinnamon, so clean up everything here.
 - Use `onShown`/`onHidden` to pause work nobody can see, such as polling.
-- Files are loaded with Cinnamon's `require()`, relative to the widget's own
-  folder: `const { thing } = require('./thing');`. Top-level `var`, `const`,
-  `function` and `class` declarations are exported automatically.
+- Files are loaded by the panel's own module loader, so `require()` works
+  relative to the widget's own folder: `const { thing } = require('./thing');`.
+  Top-level `var`, `let`, `const`, `function` and `class` declarations are
+  exported automatically, or set `module.exports`. Names such as `'gi.St'` and
+  `'ui.main'` resolve as in Cinnamon's `require()`. This works the same on
+  Cinnamon 6.8, which removed the loader older versions used.
 - An exception thrown by the constructor or a hook is caught and logged. A
   failed constructor shows an error card in place of the widget, and the rest
   of the panel carries on.
