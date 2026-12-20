@@ -7,7 +7,11 @@ const GLib = imports.gi.GLib;
 const Clutter = imports.gi.Clutter;
 const St = imports.gi.St;
 const Tooltips = imports.ui.tooltips;
-const { requireModule, unloadModule, getModuleByIndex } = imports.misc.fileUtils;
+const Extension = imports.ui.extension;
+// Cinnamon 6.8 imports local files through the xlet's importer; older
+// versions only have require().
+const Me = Extension.getCurrentExtension ? Extension.getCurrentExtension() : null;
+const { ModuleScope } = Me ? Me.imports.moduleLoader : require('./moduleLoader');
 
 var API_VERSION = 1;
 
@@ -141,14 +145,14 @@ var WidgetHost = class WidgetHost {
     _unload(record) {
         this._call(record, 'destroy');
         record.card.destroy();
-        if (record.moduleIndex !== undefined)
-            unloadModule(record.moduleIndex);
+        if (record.scope)
+            record.scope.unload();
     }
 
     _create(entry) {
         const { meta, dir } = entry;
         const card = new St.BoxLayout({ vertical: true, style_class: meta.card === false ? 'sidepanel-bare' : 'sidepanel-card' });
-        const record = { entry, card, widget: null, moduleIndex: undefined, title: null };
+        const record = { entry, card, widget: null, scope: null, title: null };
 
         card.add_child(this._editBar(record));
         if (meta.card !== false && meta.showTitle !== false) {
@@ -160,11 +164,10 @@ var WidgetHost = class WidgetHost {
         try {
             if ((meta.api || 1) > API_VERSION)
                 throw new Error(`needs widget API ${meta.api}, this panel provides ${API_VERSION}`);
-            // Loading through requireModule with the widget's own folder lets
-            // the widget require() its own files relative to itself, and lets
-            // us unload them again on reload.
-            record.moduleIndex = requireModule(`${dir}/${meta.main || 'widget.js'}`, dir, meta, 'applet', false, true);
-            const module = getModuleByIndex(record.moduleIndex);
+            // Each widget gets its own scope, so its require() resolves
+            // against its own folder and a reload drops its cached files.
+            record.scope = new ModuleScope();
+            const module = record.scope.load(`${dir}/${meta.main || 'widget.js'}`);
             if (!module || typeof module.Widget !== 'function')
                 throw new Error('widget.js does not define a Widget class');
             record.widget = new module.Widget(this._context(entry));

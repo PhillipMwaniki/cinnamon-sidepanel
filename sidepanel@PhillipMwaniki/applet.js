@@ -6,8 +6,14 @@ const CinnamonDesktop = imports.gi.CinnamonDesktop;
 const Gio = imports.gi.Gio;
 const St = imports.gi.St;
 
-const { SidePanel } = require('./panel');
-const { WidgetHost } = require('./widgets');
+const Extension = imports.ui.extension;
+
+// Cinnamon 6.8 imports local files through the xlet's importer and its
+// require() shim would resolve './widgets' to the widgets/ folder; older
+// versions only have require().
+const Me = Extension.getCurrentExtension ? Extension.getCurrentExtension() : null;
+const { SidePanel } = Me ? Me.imports.panel : require('./panel');
+const { WidgetHost } = Me ? Me.imports.widgetHost : require('./widgetHost');
 
 const UUID = 'sidepanel@PhillipMwaniki';
 const GAP = 8;   // between the panel and the screen edges, in logical px
